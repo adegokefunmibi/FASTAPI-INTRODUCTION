@@ -8,11 +8,18 @@ class SignUp(BaseModel):
     confirm_password: str
 
 
+class Login(BaseModel):
+    email: EmailStr
+    password:str
+
+
+
 class ProductCreate(BaseModel):
     name: str
     price: float
     qty: int
     description: str
+
 
 class ProductResponse(ProductCreate):
     id: int

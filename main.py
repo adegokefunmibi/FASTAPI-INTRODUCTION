@@ -1,9 +1,10 @@
 from fastapi import FastAPI, Depends, HTTPException
-from schema import ProductCreate, ProductResponse, SignUp
+from schema import ProductCreate, ProductResponse, SignUp, Login
 from model import Product, User
 from database import get_db, Base, engine
 from sqlalchemy.orm import Session
 from utils import hash_password, verify_password
+from auth import create_access_token
 
 app = FastAPI()
 Base.metadata.create_all(bind=engine)
@@ -14,7 +15,6 @@ def register(request: SignUp, db: Session = Depends(get_db)):
         return HTTPException(
             status_code=409,
             detail="Email already exist"
-
         )
     if request.password != request.confirm_password:
         raise HTTPException(
@@ -22,13 +22,13 @@ def register(request: SignUp, db: Session = Depends(get_db)):
             detail="Password do no match"
 
         )
-    password = hash_password(request.password)
+    hashed = hash_password(request.password)
 
     user =User(
         full_name=request.full_name,
         username = request.username,
         email = request.email,
-        password=password
+        password=hashed
 
     )
 
@@ -39,6 +39,28 @@ def register(request: SignUp, db: Session = Depends(get_db)):
     return {
         "message": "Successfully created an account",
         "id": user.userId 
+    }
+
+
+@app.post("/Login")
+def login(request:Login, db:Session = Depends(get_db)):
+    user = db.query(User).filter(request.email == User.email).first()
+    if not user:
+        raise HTTPException(
+            status_code = 404,
+            detail = "User not found"
+        )
+    if not verify_password(request.password, user.password):
+        raise HTTPException(
+            status_code = 401,
+            detail = "Incorrect email or password"
+        )
+    key_token = create_access_token(
+        user.userId
+    )
+    return {
+        "messages": "Login Successfull",
+        "token": key_token
     }
 
 
@@ -53,17 +75,8 @@ def get_product_byName(Product_name = str, db: Session=Depends(get_db)):
     return get_product_by_name
 
 @app.put("/product/{product_id}", response_model=ProductResponse)
-def product_update(
-    product_id: int,
-    product: ProductCreate,
-    db: Session = Depends(get_db)
-):
-    update_product_by_id = (
-        db.query(Product)
-        .filter(Product.id == product_id)
-        .first()
-    )
-
+def product_update( product_id: int, product: ProductCreate, db: Session = Depends(get_db)):
+    update_product_by_id =db.query(Product).filter(Product.id == product_id).first()
     update_product_by_id.name = product.name
     update_product_by_id.price = product.price
 
