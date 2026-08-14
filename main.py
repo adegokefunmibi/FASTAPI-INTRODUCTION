@@ -81,11 +81,10 @@ def forget_password(request:ForgetPassword, db: Session = Depends(get_db)):
     }
 
 
-
 @app.post("/resetpassword")
-def reset_password(request:ResetPassword, db: Session= Depends(get_db)):
+def reset_password(request: ResetPassword,db: Session = Depends(get_db)):
     userid = decode_token(request.token)
-    user= db.query(User).filter(User.userId==userid).first()
+    user = db.query(User).filter(User.userId == userid).first()
     if not user:
         raise HTTPException(
             status_code=404,
@@ -93,18 +92,18 @@ def reset_password(request:ResetPassword, db: Session= Depends(get_db)):
         )
     if request.new_password != request.confirm_password:
         raise HTTPException(
-            status_code=404,
-            detail="password not matched"
+            status_code=400,
+            detail="Passwords do not match"
         )
-    password = hash_password(request.new_password)
-    new_data = user.userId = password
+    hashed_password = hash_password(request.new_password)
+    user.password = hashed_password
 
     db.commit()
-    db.refresh(new_data)
-    return{
-        "message" "password reset successfull"
-    }
 
+
+    return {
+        "message": "Password reset successful"
+    }
 
 @app.get("/product/{id}", response_model=list[ProductResponse])
 def get_product_byId(Product_id= int, db: Session = Depends(get_db)):
