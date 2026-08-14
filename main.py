@@ -1,10 +1,10 @@
 from fastapi import FastAPI, Depends, HTTPException
-from schema import ProductCreate, ProductResponse, SignUp, Login
+from schema import ProductCreate, ProductResponse, SignUp, Login, ForgetPassword, ResetPassword
 from model import Product, User
 from database import get_db, Base, engine
 from sqlalchemy.orm import Session
 from utils import hash_password, verify_password
-from auth import create_access_token
+from auth import create_access_token, decode_token
 
 app = FastAPI()
 Base.metadata.create_all(bind=engine)
@@ -61,6 +61,48 @@ def login(request:Login, db:Session = Depends(get_db)):
     return {
         "messages": "Login Successfull",
         "token": key_token
+    }
+
+
+@app.post("/forgetpassword")
+def forget_password(request:ForgetPassword, db: Session = Depends(get_db)):
+    user = db.query(User).filter(User.email==request.email).first()
+    if not user:
+        raise HTTPException(
+            status_code=404,
+            detail="User not found"
+        )
+    create_token = create_access_token(
+        user.userId
+    )
+
+    return{
+        "token": create_token
+    }
+
+
+
+@app.post("/resetpassword")
+def reset_password(request:ResetPassword, db: Session= Depends(get_db)):
+    userid = decode_token(request.token)
+    user= db.query(User).filter(User.userId==userid).first()
+    if not user:
+        raise HTTPException(
+            status_code=404,
+            detail="User not found"
+        )
+    if request.new_password != request.confirm_password:
+        raise HTTPException(
+            status_code=404,
+            detail="password not matched"
+        )
+    password = hash_password(request.new_password)
+    new_data = user.userId = password
+
+    db.commit()
+    db.refresh(new_data)
+    return{
+        "message" "password reset successfull"
     }
 
 
