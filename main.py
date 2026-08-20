@@ -1,13 +1,14 @@
 from fastapi import FastAPI, Depends, HTTPException
+from fastapi.security import OAuth2PasswordRequestForm
 from schema import ProductCreate, ProductResponse, SignUp, Login, ForgetPassword, ResetPassword
-from model import Product, User
+from model import Product, User, UserRole
 from database import get_db, Base, engine
 from sqlalchemy.orm import Session
 from utils import hash_password, verify_password
-from auth import create_access_token, decode_token
+from auth import create_access_token, decode_token, get_current_user
 
 app = FastAPI()
-Base.metadata.create_all(bind=engine)
+
 
 @app.post("/signup")
 def register(request: SignUp, db: Session = Depends(get_db)):
@@ -63,6 +64,30 @@ def login(request:Login, db:Session = Depends(get_db)):
         "token": key_token
     }
 
+
+@app.get("/me")
+def get_user(userId: str=Depends(get_current_user), db:Session=Depends(get_db)):
+    user = db.query(User).filter(userId == User.userId).first()
+    if not user:
+        raise HTTPException(
+            status_code= 404,
+            detail= "user not found"
+        )
+    return{
+        "userid": user.userId,
+        "name": user.full_name,
+        "email": user.email,
+        "role": user.role
+    }
+
+@app.post("/token")
+def get_user_OAuth2PasswordBearer(request: OAuth2PasswordRequestForm=Depends(), db:Session=Depends(get_db)):
+    user = db.query(User).filter(User.email == request.username).first()   
+    if not user:
+        raise HTTPException(
+            status_code=404,
+            detail="Authentication  successfull"
+        )
 
 @app.post("/forgetpassword")
 def forget_password(request:ForgetPassword, db: Session = Depends(get_db)):
@@ -133,8 +158,15 @@ def get_product(db: Session = Depends(get_db)):
 
 
 @app.post("/product", response_model=ProductResponse)
-def create_product( product: ProductCreate, db: Session = Depends(get_db)):
+def create_product( product: ProductCreate, user: Session=Depends(get_current_user), db: Session = Depends(get_db)):
     new_product = Product(**product.model_dump())
+
+    if user.role !=UserRole.ADMIN:
+
+        raise HTTPException(
+            status_code=403,
+            detail = "Not authorised"
+        )
 
     db.add(new_product)
     db.commit()
