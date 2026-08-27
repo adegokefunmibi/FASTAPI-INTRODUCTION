@@ -1,4 +1,4 @@
-from pydantic import BaseModel, ConfigDict, EmailStr
+from pydantic import BaseModel, ConfigDict, EmailStr,Field
 
 class SignUp(BaseModel):
     full_name: str
@@ -24,9 +24,25 @@ class ResetPassword(BaseModel):
 class ProductCreate(BaseModel):
     name: str
     price: float
-    qty: int
+    stock: int
     description: str
 
 
 class ProductResponse(ProductCreate):
     id: int
+
+
+
+class CartItem(BaseModel):
+    id:int
+    qty:int = Field(gt=0)
+
+
+class Cart(BaseModel):
+    name:str
+    id:int
+    price:float
+    qty:int
+
+
+    

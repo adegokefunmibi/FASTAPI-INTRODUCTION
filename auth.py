@@ -18,7 +18,7 @@ secret_key =os.getenv ("SECRET_KEY")
 EXPIRE_MIN = 30
 userId = User.userId
 
-def create_access_token(userId:str) -> str:
+def create_access_token(userId: str) -> str:
     expire = datetime.now(timezone.utc) + timedelta(EXPIRE_MIN)
     payload = {
         "sub": userId,
@@ -49,12 +49,12 @@ def decode_token(token: str):
         return userId
     except jwt.ExpiredSignatureError:
         raise HTTPException(
-        status_code= 404,
-        detail= "Invalid token"
+        status_code= 401,
+        detail= "Expired token"
     ) 
     except jwt.InvalidTokenError:
         raise HTTPException(
-            status_code=404,
+            status_code=403,
             detail="Invalid token"
         )
 
@@ -63,7 +63,7 @@ def decode_token(token: str):
 def get_current_user(token: str=Depends(oath2_schema), db:Session=Depends(get_db)) -> str:
     userid = decode_token(token)
 
-    user = db.query(User).filter(User.userid == userid).first()
+    user = db.query(User).filter(User.userId == userid).first()
 
     if not user:
         raise HTTPException(
